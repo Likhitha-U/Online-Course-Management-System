@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCMS Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+    <a class="brand" href="dashboard.html">◈ OCMS</a>
+    <div>
+        <span id="identity"></span>
+        <button class="btn secondary small" onclick="logout()">Logout</button>
+    </div>
+</header>
+
+<main class="page">
+    <p class="eyebrow">YOUR LEARNING SPACE</p>
+    <h1 id="heading">Dashboard</h1>
+    <p id="notice" class="message"></p>
+
+    <!-- STUDENT DASHBOARD -->
+    <section id="studentView" class="hidden">
+        <div class="stats">
+            <div class="stat">
+                <span>Enrolled courses</span>
+                <strong id="enrolledCount">0</strong>
+            </div>
+            <div class="stat">
+                <span>Completed courses</span>
+                <strong id="completedCount">0</strong>
+            </div>
+            <div class="stat">
+                <span>Average progress</span>
+                <strong id="averageProgress">0%</strong>
+            </div>
+        </div>
+
+        <section class="panel">
+            <div class="section-head">
+                <h2>Available courses</h2>
+                <button class="btn secondary"
+                        onclick="loadCourses('studentCourses', true)">Refresh</button>
+            </div>
+            <div id="studentCourses" class="cards">Loading courses...</div>
+        </section>
+
+        <section class="panel">
+            <div class="section-head">
+                <h2>My learning</h2>
+                <button class="btn secondary" onclick="loadStudentData()">Refresh</button>
+            </div>
+            <div id="history" class="cards">Loading enrollments...</div>
+        </section>
+
+        <section class="panel">
+            <h2>Update profile</h2>
+            <form id="profileForm">
+                <label>Name
+                    <input id="profileName" required>
+                </label>
+                <label>Email
+                    <input id="profileEmail" type="email" required>
+                </label>
+                <label>Contact
+                    <input id="profileContact" required>
+                </label>
+                <button class="btn">Save profile</button>
+            </form>
+        </section>
+    </section>
+
+    <!-- INSTRUCTOR DASHBOARD -->
+    <section id="instructorView" class="hidden">
+        <div class="columns">
+            <section class="panel">
+                <h2>Create course</h2>
+                <form id="createCourse">
+                    <label>Course title
+                        <input id="courseTitle" required>
+                    </label>
+                    <label>Description
+                        <textarea id="courseDescription" rows="3"></textarea>
+                    </label>
+                    <label>Category
+                        <input id="courseCategory" required>
+                    </label>
+                    <button class="btn">Create course</button>
+                </form>
+            </section>
+
+            <section class="panel">
+                <h2>Add course content</h2>
+                <form id="addContent">
+                    <label>Course ID
+                        <input id="contentCourseId" type="number" min="1" required>
+                    </label>
+                    <label>Content title
+                        <input id="contentTitle" required>
+                    </label>
+                    <label>Content type
+                        <select id="contentType">
+                            <option value="VIDEO">Video</option>
+                            <option value="PDF">PDF</option>
+                            <option value="QUIZ">Quiz</option>
+                        </select>
+                    </label>
+                    <label>Content URL
+                        <input id="contentUrl" type="url" placeholder="https://...">
+                    </label>
+                    <button class="btn">Add content</button>
+                </form>
+            </section>
+        </div>
+
+        <section class="panel">
+            <div class="section-head">
+                <h2>Available courses</h2>
+                <button class="btn secondary"
+                        onclick="loadCourses('instructorCourses', false)">Refresh</button>
+            </div>
+            <div id="instructorCourses" class="cards">Loading courses...</div>
+        </section>
+
+        <section class="panel">
+            <h2>View course content</h2>
+            <form id="viewContentForm">
+                <label>Course ID
+                    <input id="viewCourseId" type="number" min="1" required>
+                </label>
+                <button class="btn">View content</button>
+            </form>
+            <div id="contentList" class="cards"></div>
+
+            <h2>Edit course content</h2>
+
+            <form id="editContentForm">
+                <input type="hidden" id="editContentId">
+
+                <label>Content title
+                    <input id="editContentTitle" required>
+                </label>
+
+                <label>Content type
+                    <select id="editContentType" required>
+                        <option value="VIDEO">Video</option>
+                        <option value="PDF">PDF</option>
+                        <option value="QUIZ">Quiz</option>
+                    </select>
+                </label>
+
+                <label>Content URL
+                    <input id="editContentUrl" type="url" required>
+                </label>
+
+                <button class="btn" type="submit">Save changes</button>
+                <p id="editContentMessage" class="message"></p>
+            </form>
+
+        </section>
+
+        <section class="panel">
+            <div class="section-head">
+                <h2>Student performance</h2>
+                <button class="btn secondary" onclick="loadPerformance()">Refresh</button>
+            </div>
+            <div id="performance">Loading...</div>
+        </section>
+    </section>
+</main>
+
+<script src="app.js"></script>
+<script>
+    if (requireAuth()) {
+        const role = sessionStorage.getItem("ocmsRole");
+        $("identity").textContent = sessionStorage.getItem("ocmsEmail") || "";
+
+        if (role === "student") {
+            $("heading").textContent = "Student Dashboard";
+            $("studentView").classList.remove("hidden");
+
+            loadCourses("studentCourses", true);
+            loadStudentData();
+            loadProfile();
+        } else if (role === "instructor") {
+            $("heading").textContent = "Instructor Dashboard";
+            $("instructorView").classList.remove("hidden");
+
+            loadCourses("instructorCourses", false);
+            loadPerformance();
+        } else {
+            logout();
+        }
+    }
+
+    $("profileForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        try {
+            const email = $("profileEmail").value.trim();
+
+            await api("/api/student/profile", {
+                method: "PUT",
+                body: {
+                    name: $("profileName").value.trim(),
+                    email: email,
+                    contact: $("profileContact").value.trim()
+                }
+            });
+
+            sessionStorage.setItem("ocmsEmail", email);
+            $("identity").textContent = email;
+            showMessage("Profile updated.");
+        } catch (err) {
+            showMessage(err.message, true);
+        }
+    });
+
+    $("createCourse").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        try {
+            await api("/api/courses/create", {
+                method: "POST",
+                body: {
+                    title: $("courseTitle").value.trim(),
+                    description: $("courseDescription").value.trim(),
+                    category: $("courseCategory").value.trim()
+                }
+            });
+
+            e.target.reset();
+            showMessage("Course created.");
+            loadCourses("instructorCourses", false);
+        } catch (err) {
+            showMessage(err.message, true);
+        }
+    });
+
+    $("addContent").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        try {
+            await api(`/api/courses/${$("contentCourseId").value}/content`, {
+                method: "POST",
+                body: {
+                    title: $("contentTitle").value.trim(),
+                    type: $("contentType").value,
+                    fileUrl: $("contentUrl").value.trim()
+                }
+            });
+
+            e.target.reset();
+            showMessage("Content added.");
+        } catch (err) {
+            showMessage(err.message, true);
+        }
+    });
+
+    $("viewContentForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+        await loadInstructorContent($("viewCourseId").value);
+    });
+
+    $("editContentForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const id = $("editContentId").value;
+
+        try {
+            await api(`/api/courses/content/${id}`, {
+                method: "PUT",
+                body: {
+                    title: $("editContentTitle").value.trim(),
+                    type: $("editContentType").value,
+                    fileUrl: $("editContentUrl").value.trim()
+                }
+            });
+
+            $("editContentMessage").textContent =
+                "Content updated successfully!";
+
+            await loadInstructorContent($("viewCourseId").value);
+        } catch (err) {
+            $("editContentMessage").textContent =
+                "Update failed: " + err.message;
+        }
+    });
+
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCMS - Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+    <a class="brand" href="/">◈ OCMS</a>
+    <span>Online Course Management System</span>
+</header>
+
+<main class="auth-wrap">
+    <section class="panel auth-card">
+        <p class="eyebrow">LEARN AT YOUR PACE</p>
+        <h1>Welcome to OCMS</h1>
+        <p class="muted">Sign in or create an account.</p>
+
+        <div class="tabs">
+            <button type="button" class="tab active" onclick="showForm('login')">Login</button>
+            <button type="button" class="tab" onclick="showForm('signup')">Register</button>
+        </div>
+
+        <form id="loginForm">
+            <label>Email
+                <input id="loginEmail" type="email" required>
+            </label>
+            <label>Password
+                <input id="loginPassword" type="password" required>
+            </label>
+            <label>Login as
+                <select id="loginRole">
+                    <option value="student">Student</option>
+                    <option value="instructor">Instructor</option>
+                </select>
+            </label>
+            <button class="btn full" type="submit">Login</button>
+        </form>
+
+        <form id="signupForm" class="hidden">
+            <label>Full name
+                <input id="signupName" required>
+            </label>
+            <label>Email
+                <input id="signupEmail" type="email" required>
+            </label>
+            <label>Contact
+                <input id="signupContact" required>
+            </label>
+            <label>Password
+                <input id="signupPassword" type="password" required minlength="6">
+            </label>
+            <label>Register as
+                <select id="signupRole">
+                    <option value="student">Student</option>
+                    <option value="instructor">Instructor</option>
+                </select>
+            </label>
+            <button class="btn full" type="submit">Create Account</button>
+        </form>
+
+        <p id="message" class="message"></p>
+    </section>
+</main>
+
+<script src="app.js"></script>
+<script>
+    function showForm(which) {
+        $("loginForm").classList.toggle("hidden", which !== "login");
+        $("signupForm").classList.toggle("hidden", which !== "signup");
+        document.querySelectorAll(".tab").forEach((b, i) =>
+            b.classList.toggle("active", i === (which === "login" ? 0 : 1))
+        );
+        $("message").textContent = "";
+    }
+
+    $("loginForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const email = $("loginEmail").value.trim();
+        const password = $("loginPassword").value;
+        const role = $("loginRole").value;
+        const auth = btoa(email + ":" + password);
+
+        try {
+            // Verify the credentials using a protected endpoint.
+            await api(role === "student"
+                ? "/api/student/history"
+                : "/api/instructor/performance", { auth });
+
+            sessionStorage.setItem("ocmsAuth", auth);
+            sessionStorage.setItem("ocmsEmail", email);
+            sessionStorage.setItem("ocmsRole", role);
+            location.href = "dashboard.html";
+        } catch (err) {
+            showMessage("Login failed. Check your email, password, and account type.", true);
+        }
+    });
+
+    $("signupForm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const role = $("signupRole").value;
+        const data = {
+            name: $("signupName").value.trim(),
+            email: $("signupEmail").value.trim(),
+            contact: $("signupContact").value.trim(),
+            password: $("signupPassword").value
+        };
+
+        try {
+            const result = await api(
+                role === "student" ? "/api/auth/signup" : "/api/auth/signup/instructor",
+                { method: "POST", body: data, auth: null }
+            );
+
+            showMessage(result.message || "Registration successful. Please log in.");
+            $("loginEmail").value = data.email;
+            $("loginRole").value = role;
+            showForm("login");
+        } catch (err) {
+            showMessage(err.message, true);
+        }
+    });
+</script>
+</body>
+</html>
